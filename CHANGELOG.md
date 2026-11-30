@@ -1,6 +1,6 @@
 # GoblinBooks changelog
 
-## Unreleased
+## 0.1.7
 
 ### Removed
 - The workaround for the WoW Forever minimum-deposit bug (deposits under 1 silver charged 1 silver). Blizzard fixed it in the November 17/18 maintenance, so the Sell tab now shows the game's own deposit, without the orange `*` note. The `/gb deposit` command is gone, and its saved check is cleared the first time you log in.
