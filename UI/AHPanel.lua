@@ -262,20 +262,17 @@ local function CreateSellForm(p)
         return self.price:GetValue(), qty, self.duration.value or 2
     end
 
-    --- Deposit you'll actually be charged, whether the WoW Forever minimum-deposit bug applies, and the
-    --- client's own estimate.
+    --- The client's deposit for this listing.
     function f:Deposit(qty, dur)
         local row = self.row
-        if not row or qty <= 0 then return 0, false, 0 end
+        if not row or qty <= 0 then return 0 end
         local ok, dep
         if row.commodity then
             ok, dep = pcall(AH.CalculateCommodityDeposit, row.itemID, dur, qty)
         else
             ok, dep = pcall(AH.CalculateItemDeposit, row.loc, dur, qty)
         end
-        local estimate = ok and dep or 0
-        local actual, bug = ns.AuctionHouse:EffectiveDeposit(estimate)
-        return actual, bug, estimate
+        return ok and dep or 0
     end
 
     function f:SetRow(row)
@@ -377,14 +374,14 @@ local function CreateSellForm(p)
         end
 
         local price, qty, dur = self:Values()
-        local deposit, depositBug, estimate = self:Deposit(qty, dur)
+        local deposit = self:Deposit(qty, dur)
         local cutRate = Cut()
         local proceeds = price * qty * (1 - cutRate)
         local total = price * qty
         if qty > 0 and price > 0 then
             local ret = total - deposit
-            self.summary:SetText(("|cffebedf2Total %s|r   Deposit %s%s   %sReturn %s|r"):format(
-                U.FormatMoney(total), U.FormatMoney(deposit), depositBug and "|cffff9933*|r" or "",
+            self.summary:SetText(("|cffebedf2Total %s|r   Deposit %s   %sReturn %s|r"):format(
+                U.FormatMoney(total), U.FormatMoney(deposit),
                 ret < 0 and "|cffff6060" or "|cffffc640", U.FormatMoney(ret)))
             -- On a sale the deposit is refunded, so what you actually keep is the total minus the AH cut.
             local parts = { ("If it sells you keep %s (%s cut)"):format(U.FormatGoldShort(proceeds), CB.CutLabel(cutRate)) }
@@ -401,9 +398,6 @@ local function CreateSellForm(p)
                     or ("|cffffc640vs vendor: vendor +%s|r"):format(U.FormatGoldShort(-diff))
             elseif sellPrice == 0 then
                 parts[#parts + 1] = "no vendor price"
-            end
-            if depositBug then
-                parts[#parts + 1] = ("|cffff9933* 1s minimum (WoW Forever bug; game shows %s)|r"):format(U.FormatMoney(estimate))
             end
             self.vendor:SetText(table.concat(parts, "   "))
         else
@@ -545,8 +539,6 @@ local function Post()
         end
     else
         panel.lastPost = { commodity = row.commodity, loc = row.loc, dur = dur, qty = qty, price = price }
-        local _, _, estimate = f:Deposit(qty, dur)
-        ns.AuctionHouse.nextPostEstimate = estimate -- lets the ledger check what was really charged
         if row.commodity then
             ok, err = pcall(AH.PostCommodity, row.loc, dur, qty, price)
         else

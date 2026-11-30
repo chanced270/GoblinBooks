@@ -1,7 +1,7 @@
 -- GoblinBooks: core namespace, event dispatch, internal callbacks, saved variables, slash commands.
 local ADDON, ns = ...
 ns.ADDON = ADDON
-ns.VERSION = 5 -- saved-variable schema version
+ns.VERSION = 6 -- saved-variable schema version
 
 local DEFAULT_SETTINGS = {
     ahFlips = false,      -- show the Flips page in the auction house window
@@ -160,6 +160,8 @@ local MIGRATIONS = {
     [5] = function(db)
         for _, c in pairs(db.chars or {}) do ns.CostBasis.BackfillDaily(c) end
     end,
+    -- 6: WoW Forever fixed the 1s minimum deposit (Nov 2026), so the deposit check is gone.
+    [6] = function(db) db.depositCheck = nil end,
 }
 
 local function NewChar()
@@ -252,7 +254,6 @@ local HELP = {
     "/gb resetwindow - move the windows back to their default position and size",
     "/gb cut - show the AH cut measured from your sale mails",
     "/gb minimap - show or hide the minimap button",
-    "/gb deposit - is the WoW Forever 1s minimum-deposit bug still happening?",
     "/gb perf - time what GoblinBooks does (type it, do the slow thing, type it again)",
     "/gb scanlog - what happened during the last AH scans (requests, data, timeouts)",
     "/gb postlog - your recent AH posts and what the server did with them (listed, error, no answer)",
@@ -279,17 +280,6 @@ SlashCmdList.GOBLINBOOKS = function(msg)
         ns.db.settings.minimapButton = not ns.db.settings.minimapButton
         ns.UI:UpdateMinimapButton()
         ns:Print("minimap button " .. (ns.db.settings.minimapButton and "shown" or "hidden"))
-    elseif cmd == "deposit" then
-        local c = ns.db.depositCheck
-        if not c then
-            ns:Print("no small-deposit posts checked yet; assuming the WoW Forever bug (deposits under 1s are charged 1s).")
-        elseif c.last == "bug" then
-            ns:Print(("minimum-deposit bug still active: last check estimated %s, charged %s (%s)."):format(
-                ns.Util.FormatMoney(c.estimate), ns.Util.FormatMoney(c.actual), ns.Util.Ago(c.t)))
-        else
-            ns:Print(("minimum-deposit bug looks fixed: last check estimated and charged %s (%s)."):format(
-                ns.Util.FormatMoney(c.actual), ns.Util.Ago(c.t)))
-        end
     elseif cmd == "cut" then
         local CB, U = ns.CostBasis, ns.Util
         local s = CB.CutStats(ns.db)

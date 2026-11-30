@@ -1,5 +1,10 @@
 # GoblinBooks changelog
 
+## Unreleased
+
+### Removed
+- The workaround for the WoW Forever minimum-deposit bug (deposits under 1 silver charged 1 silver). Blizzard fixed it in the November 17/18 maintenance, so the Sell tab now shows the game's own deposit, without the orange `*` note. The `/gb deposit` command is gone, and its saved check is cleared the first time you log in.
+
 ## 0.1.6 — Hotfix
 
 Follows the [WoW Forever hotfixes of November 11, 2026](https://worldofwarcraft.blizzard.com/en-gb/news/24315281/wow-forever-hotfixes-november-11-2026), which changed several vendor prices. Vendor sell prices were already read live from the game, so tooltips, net worth and crafting values pick up the new prices on their own.

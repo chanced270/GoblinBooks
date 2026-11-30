@@ -82,14 +82,10 @@ if C_AuctionHouse then
     local function OnPost(loc, _, quantity)
         local itemID, name = ItemFromLocation(loc)
         RememberName(itemID, name)
-        -- The GoblinBooks sell page sets the client's deposit estimate just before posting.
-        local estimate = AH.nextPostEstimate
-        AH.nextPostEstimate = nil
         M:Expect({
             cat = "ah_deposit", sign = -1, ttl = 20, i = itemID, q = quantity, n = name,
             onRecord = function(_, delta)
                 CB.RecordDeposit(ns.char, itemID, name, -delta, time())
-                AH:RecordDepositCheck(estimate, -delta)
                 CB.RecordPost(ns.char, itemID, name, quantity, time())
             end,
         })
@@ -262,31 +258,6 @@ function AH:ExpectSale(info)
             if itemID then ns:Fire("ITEM_SOLD", itemID, count, net, "ah", time(), ns.charKey) end
         end,
     })
-end
-
----------------------------------------------------------------------------
--- Deposit check. Known WoW: Forever bug (Sept 2026): deposits the client shows as under 1 silver are
--- charged 1 silver (the extra is refunded only if the item sells). We assume the bug until one of our own
--- posts shows an under-1s deposit charged exactly as estimated, so a server fix is picked up automatically.
----------------------------------------------------------------------------
-AH.DEPOSIT_MIN = 100
-
---- Deposit you'll actually be charged for a client estimate; second value is true when the bug applies.
-function AH:EffectiveDeposit(estimate)
-    estimate = estimate or 0
-    if estimate <= 0 or estimate >= AH.DEPOSIT_MIN then return estimate, false end
-    local check = ns.db and ns.db.depositCheck
-    if check and check.last == "ok" then return estimate, false end
-    return AH.DEPOSIT_MIN, true
-end
-
---- Compare a post's estimate with the gold actually taken (only small deposits tell us anything).
-function AH:RecordDepositCheck(estimate, actual)
-    if not estimate or estimate <= 0 or estimate >= AH.DEPOSIT_MIN or not actual then return end
-    ns.db.depositCheck = ns.db.depositCheck or {}
-    local c = ns.db.depositCheck
-    c.last = actual > estimate and "bug" or "ok"
-    c.estimate, c.actual, c.t = estimate, actual, time()
 end
 
 ---------------------------------------------------------------------------

@@ -363,27 +363,13 @@ test("favorites toggle and survive price pruning", function()
     eq(P.IsFavorite(9), false)
 end)
 
-test("minimum-deposit bug: assumed until a post shows it fixed", function()
-    local ns = S.LoadAddon(ROOT, 100000)
-    local AH = ns.AuctionHouse
-    local d, bug = AH:EffectiveDeposit(4)
-    eq(d, 100, "assume 1s minimum")
-    eq(bug, true)
-    eq(AH:EffectiveDeposit(250), 250, "large deposits unaffected")
-    -- A post estimated at 4c that cost 1s confirms the bug.
-    S.Fire("AUCTION_HOUSE_SHOW")
-    AH.nextPostEstimate = 4
-    C_AuctionHouse.PostCommodity({}, 1, 1, 30)
-    S.AddMoney(-100)
-    eq(ns.db.depositCheck.last, "bug")
-    -- A later post charged exactly as estimated means it was fixed.
-    AH.nextPostEstimate = 4
-    C_AuctionHouse.PostCommodity({}, 1, 1, 30)
-    S.AddMoney(-4)
-    eq(ns.db.depositCheck.last, "ok")
-    d, bug = AH:EffectiveDeposit(4)
-    eq(d, 4)
-    eq(bug, false)
+test("migration 6 drops the old deposit check", function()
+    local ns = S.LoadAddon(ROOT, 0)
+    GoblinBooksDB.depositCheck = { last = "ok", estimate = 81, actual = 81, t = 1 }
+    GoblinBooksDB.version = 5
+    ns:InitDB() -- runs migration 6
+    eq(GoblinBooksDB.depositCheck, nil)
+    eq(ns.db.version, ns.VERSION)
 end)
 
 test("market activity estimate counts drops between complete counts", function()
